@@ -1,0 +1,57 @@
+import numpy as np
+import pandas as pd
+from tqdm import tqdm
+
+class Spotify_recommendation():
+    def __init__(self, database):
+        self.database = database
+
+    def recommend(self, songs, amount=1):
+
+        if 'track_popularity' not in self.database.columns:
+            print("Error: 'track_popularity' column not found in DataFrame.")
+            return None
+
+        matching_songs = self.database[
+            self.database.track_name.str.lower() == songs.lower()
+        ]
+
+        if matching_songs.empty:
+            print("Error: No song found with the given title.")
+            return None
+
+        song = matching_songs.head(1).values[0]
+        rec = self.database[
+            self.database.track_name.str.lower() != songs.lower()
+        ]
+
+        distance = []
+
+        for song_row in tqdm(rec.values):
+            d = 0
+            for col_index, col_value in enumerate(song_row):
+                if col_index not in [1, 6, 12, 14, 18]:
+                    try:
+                        d += abs(float(song[col_index]) - float(col_value))
+                    except ValueError:
+                        pass
+            distance.append(d)
+
+        rec['distance'] = distance
+        rec = rec.sort_values('distance')
+
+        columns = ['track_popularity']
+        if 'artists_name' in rec.columns:
+            columns.append('artists_name')
+
+        return rec[columns][:amount]
+
+
+if __name__ == "__main__":
+    data = pd.read_csv("data/spotify_dataset.csv")
+    recommender = Spotify_recommendation(data)
+    print(
+        recommender.recommend(
+            'Someone You Loved - Future Humans Remix', 10
+        )
+    )
